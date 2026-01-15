@@ -5,6 +5,9 @@ Prints wine labels from CellarTracker to Zebra printers
 import appdaemon.plugins.hass.hassapi as hass
 import requests
 import socket
+import csv
+import os
+from io import StringIO
 from datetime import datetime
 
 
@@ -21,8 +24,14 @@ class WineLabelPrinter(hass.Hass):
         self.printer_port = self.args.get("printer_port", 9100)
         self.darkness = self.args.get("printer_darkness", 15)
         
-        # File path for storing printed IDs
-        self.printed_ids_file = "/config/wine_label_printer_printed_ids.txt"
+        # File path for storing printed IDs in organized directory
+        self.data_dir = "/config/wine-label-printer-data"
+        self.printed_ids_file = f"{self.data_dir}/printed_ids.txt"
+        
+        # Create data directory if it doesn't exist
+        import os
+        os.makedirs(self.data_dir, exist_ok=True)
+        
         self.printed_ids = self.load_printed_ids()
         
         # Listen for button press (buttons emit events, not state changes)
@@ -61,7 +70,8 @@ class WineLabelPrinter(hass.Hass):
             # Filter out already printed wines
             new_wines = []
             for wine in wines:
-                wine_id = str(wine.get('iWine', ''))
+                # CSV format uses 'iWine' or 'Barcode' field
+                wine_id = str(wine.get('iWine', wine.get('Barcode', '')))
                 if wine_id and wine_id not in self.printed_ids:
                     new_wines.append(wine)
             
@@ -77,13 +87,13 @@ class WineLabelPrinter(hass.Hass):
             new_ids = []
             for wine in new_wines:
                 try:
-                    wine_id = str(wine.get('iWine', ''))
+                    wine_id = str(wine.get('iWine', wine.get('Barcode', '')))
                     zpl = self.generate_zpl(wine)
                     self.send_to_printer(zpl)
                     new_ids.append(wine_id)
                     count += 1
                 except Exception as e:
-                    self.log(f"Error printing {wine.get('wine')}: {e}", level="ERROR")
+                    self.log(f"Error printing {wine.get('Wine', wine.get('wine', 'unknown'))}: {e}", level="ERROR")
             
             # Save newly printed IDs
             if new_ids:
@@ -99,27 +109,38 @@ class WineLabelPrinter(hass.Hass):
     
     def fetch_cellartracker_wines(self):
         """Fetch wines from CellarTracker API"""
-        url = "https://www.cellartracker.com/api/WineList.aspx"
+        url = "https://www.cellartracker.com/xlquery.asp"
         params = {
             "User": self.ct_username,
             "Password": self.ct_password,
-            "Format": "json",
+            "Table": "Inventory",
+            "Format": "csv",
             "Location": "1"  # Cellar location
         }
         
-        # CellarTracker API uses POST, not GET
-        response = requests.post(url, data=params, timeout=30)
+        response = requests.get(url, params=params, timeout=30)
         response.raise_for_status()
         
-        data = response.json()
-        return data.get("Wines", [])
+        # Parse CSV response
+        lines = response.text.strip().split('\n')
+        if len(lines) < 2:
+            return []
+        
+        # Parse CSV manually (simple approach)
+        import csv
+        from io import StringIO
+        reader = csv.DictReader(StringIO(response.text))
+        wines = list(reader)
+        
+        return wines
     
     def generate_zpl(self, wine):
         """Generate ZPL code for a wine label"""
         # Basic ZPL template for 3x1 inch label
-        wine_name = wine.get("wine", "Unknown Wine")
-        vintage = wine.get("vintage", "")
-        location = wine.get("location", "")
+        # CSV format uses uppercase field names: Wine, Vintage, Location
+        wine_name = wine.get("Wine", wine.get("wine", "Unknown Wine"))
+        vintage = wine.get("Vintage", wine.get("vintage", ""))
+        location = wine.get("Location", wine.get("location", ""))
         
         # Truncate long names
         if len(wine_name) > 30:
