@@ -141,16 +141,10 @@ class WineLabelPrinter(hass.Hass):
         wine_name = wine.get("Wine", wine.get("wine", "Unknown Wine"))
         vintage = wine.get("Vintage", wine.get("vintage", ""))
         location = wine.get("Location", wine.get("location", ""))
-        wine_id = wine.get("iWine", wine.get("Barcode", ""))
         
         # Truncate long names
         if len(wine_name) > 30:
             wine_name = wine_name[:27] + "..."
-        
-        # Create QR code data with CellarTracker URL if we have an ID
-        qr_data = ""
-        if wine_id:
-            qr_data = f"https://www.cellartracker.com/wine.asp?iWine={wine_id}"
         
         zpl = f"""^XA
 ^PW812
@@ -159,16 +153,7 @@ class WineLabelPrinter(hass.Hass):
 ^FO10,10^A0N,30,30^FD{wine_name}^FS
 ^FO10,50^A0N,25,25^FDVintage: {vintage}^FS
 ^FO10,80^A0N,20,20^FD{location}^FS
-^FO10,110^A0N,18,18^FD{datetime.now().strftime('%Y-%m-%d')}^FS"""
-        
-        # Add QR code on the right side if we have data
-        # ^BQ = QR Code, a = model 2, N = normal orientation, 3 = magnification
-        # Error correction: H = 30% (high), Q = 25%, M = 15% (default), L = 7%
-        if qr_data:
-            zpl += f"""
-^FO650,10^BQN,2,4^FDQA,{qr_data}^FS"""
-        
-        zpl += """
+^FO10,110^A0N,18,18^FD{datetime.now().strftime('%Y-%m-%d')}^FS
 ^XZ
 """
         return zpl
