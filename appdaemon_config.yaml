@@ -3,10 +3,10 @@
 # Place this in your AppDaemon apps.yaml file:
 
 wine_label_printer:
-  module: wine_label_printer_appdaemon
+  module: appdaemon_plugin
   class: WineLabelPrinter
-  cellartracker_username: aprostrollo
+  cellartracker_username: your_username_here
   cellartracker_password: !secret cellartracker_password
-  printer_ip: 192.168.0.189  # Your Mac's IP (simulator) or real printer IP
+  printer_ip: 192.168.1.100  # Your printer IP
   printer_port: 9100
   printer_darkness: 15
