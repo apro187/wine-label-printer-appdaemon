@@ -6,12 +6,45 @@ Home Assistant AppDaemon app for printing wine labels from CellarTracker to Zebr
 
 ## Features
 
-- ✅ Simple Python app (no Docker complexity)
+- ✅ Modular src/ structure with shared core library
+- ✅ Thin plugin wrapper for Home Assistant integration
 - ✅ Hot reload on file changes
 - ✅ Easy debugging via AppDaemon logs
 - ✅ Direct Home Assistant integration
 - ✅ Button automation support
 - ✅ Tracks printed IDs to avoid duplicates
+- ✅ Full label design with QR codes, ratings, drink windows
+- ✅ Correct 3×1 inch label dimensions (609×203 pixels at 203 DPI)
+
+## Architecture
+
+```
+Home Assistant
+    ↓ (button press/service call)
+appdaemon_plugin.py (87 lines - just a button wrapper!)
+    ↓ (calls core.run())
+core/ (git submodule → wine-label-printer-core)
+    └── src/wine_label_printer/
+        ├── main.py              (WineLabelPrinter class)
+        ├── label_generator.py   (ZPL generation with QR codes)
+        ├── printer.py           (Zebra printer TCP with retries)
+        └── config.yaml          (configuration)
+```
+
+**Key Design:**
+- AppDaemon plugin is **minimal** - just listens for button and calls `core_app.run()`
+- All logic (CellarTracker, label generation, printing, ID tracking) in core
+- Core is a git submodule - update with `git submodule update --remote core`
+- Single source of truth for label generation
+
+## What Makes This Different
+
+This is **not a standalone app** - it's a thin wrapper that:
+1. Listens for Home Assistant button presses
+2. Calls the core wine label printer
+3. Shows a notification
+
+That's it! All the heavy lifting (CellarTracker API, label generation, printing, ID tracking) is done by the core app. This keeps the AppDaemon code minimal and maintainable.
 
 ## Installation
 
@@ -22,32 +55,46 @@ Home Assistant AppDaemon app for printing wine labels from CellarTracker to Zebr
 3. Start the add-on
 4. This creates `/addon_configs/a0d7b954_appdaemon/` automatically
 
-### Step 2: Copy the app file
+### Step 2: Clone the repository with submodules
 
-**Option A - Direct download:**
+**Important:** Must use `--recursive` to also clone the core submodule!
+
 ```bash
 cd /addon_configs/a0d7b954_appdaemon/apps/
-wget https://raw.githubusercontent.com/apro187/wine-label-printer-appdaemon/main/wine_label_printer_appdaemon.py
+git clone --recursive https://github.com/apro187/wine-label-printer-appdaemon.git
 ```
 
-**Option B - Via File Editor:**
-- Navigate to `/addon_configs/a0d7b954_appdaemon/apps/`
-- Create `wine_label_printer_appdaemon.py`
-- Paste contents from this repo
+Or if you already cloned without `--recursive`:
+```bash
+cd /addon_configs/a0d7b954_appdaemon/apps/wine-label-printer-appdaemon
+git submodule update --init --recursive
+```
 
-### Step 3: Configure
+### Step 3: Configure Core App
+
+Edit `core/src/wine_label_printer/secrets.yaml`:
+```yaml
+username: your_cellartracker_username
+password: your_cellartracker_password
+```
+
+Edit `core/src/wine_label_printer/config.yaml`:
+```yaml
+printer:
+  ip: "192.168.1.100"  # or "localhost" for testing with proxy
+  port: 9100
+  # ... other settings
+```
+
+### Step 4: Configure AppDaemon
 
 Edit `/addon_configs/a0d7b954_appdaemon/apps/apps.yaml`:
 
 ```yaml
 wine_label_printer:
-  module: wine_label_printer_appdaemon
+  module: appdaemon_plugin
   class: WineLabelPrinter
-  cellartracker_username: your_username
-  cellartracker_password: your_password
-  printer_ip: 192.168.1.100
-  printer_port: 9100
-  printer_darkness: 15
+  printer_ip: 192.168.1.100  # Optional: override core config
 ```
 
 ### Step 4: Restart AppDaemon
