@@ -1,2 +1,5 @@
 # Deprecated old implementations
 deprecated/
+
+# Secrets
+secrets.yaml

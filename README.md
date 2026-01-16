@@ -70,21 +70,14 @@ cd /addon_configs/a0d7b954_appdaemon/apps/wine-label-printer-appdaemon
 git submodule update --init --recursive
 ```
 
-### Step 3: Configure Core App
+### Step 3: Configure Secrets
 
-Edit `core/src/wine_label_printer/secrets.yaml`:
+Create `secrets.yaml` (for AppDaemon wrapper):
 ```yaml
-username: your_cellartracker_username
-password: your_cellartracker_password
+cellartracker_password: your_password_here
 ```
 
-Edit `core/src/wine_label_printer/config.yaml`:
-```yaml
-printer:
-  ip: "192.168.1.100"  # or "localhost" for testing with proxy
-  port: 9100
-  # ... other settings
-```
+**Note:** The core app also has its own `core/src/wine_label_printer/secrets.yaml` but AppDaemon won't use it directly. The wrapper passes credentials to the core.
 
 ### Step 4: Configure AppDaemon
 
@@ -94,10 +87,14 @@ Edit `/addon_configs/a0d7b954_appdaemon/apps/apps.yaml`:
 wine_label_printer:
   module: appdaemon_plugin
   class: WineLabelPrinter
-  printer_ip: 192.168.1.100  # Optional: override core config
+  cellartracker_username: your_username
+  cellartracker_password: !secret cellartracker_password
+  printer_ip: 192.168.1.100  # Your printer IP
+  printer_port: 9100
+  printer_darkness: 15  # Optional: 0-30, default 15
 ```
 
-### Step 4: Restart AppDaemon
+### Step 5: Restart AppDaemon
 
 Settings → Add-ons → AppDaemon → Restart
 

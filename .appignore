@@ -1,0 +1,3 @@
+# Ignore all YAML files in the core submodule to prevent AppDaemon from loading them as app configs
+# AppDaemon only needs appdaemon_config.yaml in the root
+core/
