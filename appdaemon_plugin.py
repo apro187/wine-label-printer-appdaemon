@@ -87,5 +87,6 @@ class WineLabelPrinter(hass.Hass):
         self.call_service(
             "persistent_notification/create",
             title="Wine Label Printer",
-            message=message
+            message=message,
+            notification_id="wine_label_printer"
         )

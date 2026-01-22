@@ -1,0 +1,13 @@
+---
+hello_world:
+  module: hello
+  class: HelloWorld
+
+WineLabelPrinter:
+  module: appdaemon_plugin    # if your file is appdaemon_plugin.py
+  class: WineLabelPrinter
+  cellartracker_username: !secret cellartracker_username
+  cellartracker_password: !secret cellartracker_password
+  # printer_ip: optional override (otherwise uses core/src/wine_label_printer/config.yaml)
+  # printer_port: 9100
+  # printer_darkness: 15
